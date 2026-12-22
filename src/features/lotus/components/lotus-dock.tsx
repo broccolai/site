@@ -1,7 +1,6 @@
 import { For, Show } from 'solid-js';
 import { AppIcon } from './app-icon';
-import { dock, dockApps, dockButton, dockDivider, dockItem, runningIndicator } from './lotus-dock.styles';
-import { lotusSurface } from './surface.styles';
+import { Dock, DockApps, DockButton, DockDivider, DockItem, RunningIndicator, SearchLauncher } from './lotus-dock.styles';
 import type { LotusApp } from './types';
 export interface LotusDockProps {
     readonly activeId?: string;
@@ -11,19 +10,18 @@ export interface LotusDockProps {
 }
 export function LotusDock(props: LotusDockProps) {
     return (
-        <section class={[lotusSurface, dock]}>
-            <span class={dockItem}>
-                <button class={dockButton} type='button' aria-label='Open search' onClick={props.onOpenSearch}>
+        <Dock>
+            <SearchLauncher>
+                <DockButton type='button' aria-label='Open search' onClick={props.onOpenSearch}>
                     <AppIcon name='Lotus' src='/lotus/app-icons/lotus.svg' size={38} />
-                </button>
-            </span>
-            <span class={dockDivider} />
-            <ul class={dockApps}>
+                </DockButton>
+            </SearchLauncher>
+            <DockDivider />
+            <DockApps>
                 <For each={props.apps} keyed={(app) => app.id}>
                     {(app) => (
-                        <li class={dockItem}>
-                            <button
-                                class={dockButton}
+                        <DockItem>
+                            <DockButton
                                 type='button'
                                 data-app={app().id}
                                 aria-label={app().name}
@@ -32,14 +30,14 @@ export function LotusDock(props: LotusDockProps) {
                                 onClick={() => props.onActivate(app())}
                             >
                                 <AppIcon name={app().name} src={app().icon} size={38} />
-                            </button>
+                            </DockButton>
                             <Show when={app().running}>
-                                <span class={runningIndicator} />
+                                <RunningIndicator />
                             </Show>
-                        </li>
+                        </DockItem>
                     )}
                 </For>
-            </ul>
-        </section>
+            </DockApps>
+        </Dock>
     );
 }

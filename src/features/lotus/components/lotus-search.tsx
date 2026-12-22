@@ -2,20 +2,19 @@ import { For } from 'solid-js';
 import { AppIcon } from './app-icon';
 import { moveSelection } from './interaction';
 import {
-    clock,
-    emptyResults,
-    footerLabel,
-    iconColumn,
-    inputStyle,
-    resultList,
-    resultName,
-    resultRow,
-    searchFooter,
-    searchGlyph,
-    searchPanel,
-    searchQuery,
+    Clock,
+    EmptyResults,
+    FooterLabel,
+    IconColumn,
+    ResultList,
+    ResultName,
+    ResultRow,
+    SearchFooter,
+    SearchGlyph,
+    SearchInput,
+    SearchPanel,
+    SearchQuery,
 } from './lotus-search.styles';
-import { lotusSurface } from './surface.styles';
 import type { LotusApp } from './types';
 export interface LotusSearchProps {
     readonly apps: readonly LotusApp[];
@@ -27,29 +26,52 @@ export interface LotusSearchProps {
     readonly inputRef?: (input: HTMLInputElement) => void;
     readonly time?: string;
 }
+
+function selectAdjacent(props: LotusSearchProps, direction: 1 | -1) {
+    const next = moveSelection(props.apps, props.selectedId, direction);
+    if (next) {
+        props.onSelect(next);
+    }
+}
+
+function activateSelected(props: LotusSearchProps) {
+    const app = props.apps.find((candidate) => candidate.id === props.selectedId);
+    if (app) {
+        props.onActivate(app);
+    }
+}
+
 export function LotusSearch(props: LotusSearchProps) {
-    const selectedIndex = () => props.apps.findIndex((app) => app.id === props.selectedId);
     const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            const next = moveSelection(props.apps, props.selectedId, event.key === 'ArrowDown' ? 1 : -1);
-            if (next) props.onSelect(next);
-        } else if (event.key === 'Enter') {
-            event.preventDefault();
-            const app = props.apps[selectedIndex()];
-            if (app) props.onActivate(app);
-        } else if (event.key === 'Escape' && props.query) {
-            event.preventDefault();
-            props.onQueryChange('');
+        if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+        switch (event.key) {
+            case 'ArrowDown':
+                event.preventDefault();
+                selectAdjacent(props, 1);
+                break;
+            case 'ArrowUp':
+                event.preventDefault();
+                selectAdjacent(props, -1);
+                break;
+            case 'Enter':
+                event.preventDefault();
+                activateSelected(props);
+                break;
+            case 'Escape':
+                if (props.query) {
+                    event.preventDefault();
+                    props.onQueryChange('');
+                }
+                break;
         }
     };
     return (
-        <section class={[lotusSurface, searchPanel]}>
-            <div class={searchQuery}>
-                <span class={searchGlyph} />
-                <input
-                    class={inputStyle}
+        <SearchPanel>
+            <SearchQuery>
+                <SearchGlyph />
+                <SearchInput
                     ref={props.inputRef}
                     type='text'
                     aria-label='Search demo apps'
@@ -60,14 +82,13 @@ export function LotusSearch(props: LotusSearchProps) {
                     onInput={(event) => props.onQueryChange(event.currentTarget.value)}
                     onKeyDown={handleKeyDown}
                 />
-            </div>
-            <div class={resultList}>
-                <For each={props.apps} keyed={(app) => app.id} fallback={<div class={emptyResults}>No applications found</div>}>
+            </SearchQuery>
+            <ResultList>
+                <For each={props.apps} keyed={(app) => app.id} fallback={<EmptyResults>No applications found</EmptyResults>}>
                     {(app) => (
-                        <button
+                        <ResultRow
                             type='button'
                             tabindex={-1}
-                            class={resultRow}
                             data-selected={app().id === props.selectedId ? 'true' : 'false'}
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => {
@@ -75,18 +96,18 @@ export function LotusSearch(props: LotusSearchProps) {
                                 props.onActivate(app());
                             }}
                         >
-                            <span class={iconColumn}>
+                            <IconColumn>
                                 <AppIcon name={app().name} src={app().icon} size={26} />
-                            </span>
-                            <span class={resultName}>{app().name}</span>
-                        </button>
+                            </IconColumn>
+                            <ResultName>{app().name}</ResultName>
+                        </ResultRow>
                     )}
                 </For>
-            </div>
-            <footer class={searchFooter}>
-                <span class={footerLabel}>lotus</span>
-                <time class={clock}>{props.time}</time>
-            </footer>
-        </section>
+            </ResultList>
+            <SearchFooter>
+                <FooterLabel>lotus</FooterLabel>
+                <Clock>{props.time}</Clock>
+            </SearchFooter>
+        </SearchPanel>
     );
 }

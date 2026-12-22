@@ -2,11 +2,28 @@ import { createMemo, createSignal, Show } from 'solid-js';
 import { filterApps } from './interaction';
 import { createLocalTime } from './local-time';
 import { LotusDock } from './lotus-dock';
-import { previewLayout, searchSlot } from './lotus-preview.styles';
+import { AppSlot, Desktop } from './lotus-preview.styles';
 import { LotusSearch } from './lotus-search';
 import { previewApps } from './preview-apps';
 import { PreviewWindow } from './preview-window';
+import { AppPreview } from './previews/app-preview';
 import type { LotusApp } from './types';
+
+function animateOpen(panel: HTMLElement, target: HTMLButtonElement) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = panel.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const scale = panel.offsetWidth / from.width;
+    const x = (to.left + to.width / 2 - from.left - from.width / 2) * scale;
+    const y = (to.top + to.height / 2 - from.top - from.height / 2) * scale;
+    panel.animate(
+        [
+            { transform: `translate(${x}px,${y}px) scale(.09)`, opacity: 0 },
+            { transform: 'none', opacity: 1 },
+        ],
+        { duration: 220, easing: 'cubic-bezier(.2,.8,.25,1)' },
+    );
+}
 
 export function LotusPreview() {
     const time = createLocalTime();
@@ -23,64 +40,51 @@ export function LotusPreview() {
     });
 
     const icon = (app: LotusApp) => root.querySelector<HTMLButtonElement>(`[data-app="${app.id}"]`);
-    const animateOpen = (app: LotusApp) => {
-        const panel = root.querySelector<HTMLElement>('[data-window]');
-        const target = icon(app);
-        if (!panel || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const from = panel.getBoundingClientRect();
-        const to = target.getBoundingClientRect();
-        const scale = panel.offsetWidth / from.width;
-        const x = (to.left + to.width / 2 - from.left - from.width / 2) * scale;
-        const y = (to.top + to.height / 2 - from.top - from.height / 2) * scale;
-        panel.animate(
-            [
-                { transform: `translate(${x}px,${y}px) scale(.09)`, opacity: 0 },
-                { transform: 'none', opacity: 1 },
-            ],
-            { duration: 220, easing: 'cubic-bezier(.2,.8,.25,1)' },
-        );
-    };
-
-    const dismiss = (close: boolean) => {
+    const minimize = () => {
         const app = active();
         if (!app) return;
-        if (close) {
-            setRunning((previous) => {
-                const next = new Set(previous);
-                next.delete(app.id);
-                return next;
-            });
-        }
         setActive(undefined);
         icon(app)?.focus({ preventScroll: true });
     };
 
+    const close = () => {
+        const app = active();
+        if (!app) return;
+        setRunning((previous) => {
+            const next = new Set(previous);
+            next.delete(app.id);
+            return next;
+        });
+        minimize();
+    };
+
     const activate = (app: LotusApp) => {
-        if (active()?.id === app.id) return dismiss(false);
+        if (active()?.id === app.id) return minimize();
         setRunning((previous) => new Set([...previous, app.id]));
         setActive(app);
         setQuery('');
         setSelectedId(app.id);
         requestAnimationFrame(() => {
             if (active() !== app || !root.isConnected) return;
-            root.querySelector<HTMLElement>('[data-window]')?.focus({ preventScroll: true });
-            animateOpen(app);
+            const panel = root.querySelector<HTMLElement>('[data-window]');
+            const target = icon(app);
+            panel?.focus({ preventScroll: true });
+            if (panel && target) animateOpen(panel, target);
         });
     };
 
     return (
-        <fieldset
+        <Desktop
             aria-label='Interactive desktop'
-            class={previewLayout}
             ref={(element) => (root = element)}
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && active()) {
                     event.preventDefault();
-                    dismiss(false);
+                    minimize();
                 }
             }}
         >
-            <div class={searchSlot} style={{ 'min-height': `${7.25 + previewApps.length * 3.625}rem` }}>
+            <AppSlot style={{ 'min-height': `${7.25 + previewApps.length * 3.625}rem` }}>
                 <Show
                     when={active()}
                     keyed
@@ -97,9 +101,13 @@ export function LotusPreview() {
                         />
                     }
                 >
-                    {(app) => <PreviewWindow app={app} onMinimize={() => dismiss(false)} onClose={() => dismiss(true)} />}
+                    {(app) => (
+                        <PreviewWindow app={app} onMinimize={minimize} onClose={close}>
+                            <AppPreview app={app} />
+                        </PreviewWindow>
+                    )}
                 </Show>
-            </div>
+            </AppSlot>
             <LotusDock
                 apps={apps()}
                 activeId={active()?.id}
@@ -110,6 +118,6 @@ export function LotusPreview() {
                     requestAnimationFrame(() => searchInput?.focus());
                 }}
             />
-        </fieldset>
+        </Desktop>
     );
 }

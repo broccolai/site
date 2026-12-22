@@ -1,6 +1,4 @@
-import { css } from '@panda/css';
-
-export const lotusSurface = css({
+export const lotusSurface = {
     '--preview-text': 'rgba(247, 248, 251, 0.96)',
     '--preview-muted': 'rgba(247, 248, 251, 0.80)',
 
@@ -14,4 +12,4 @@ export const lotusSurface = css({
     '@supports (backdrop-filter: blur(1px))': { backgroundColor: 'rgb(var(--glass) / 0.72)' },
     borderRadius: '8px',
     isolation: 'isolate',
-});
+} as const;
