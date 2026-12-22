@@ -58,17 +58,30 @@ export const parseDocument = (value: unknown): document | undefined => {
     return undefined;
 };
 
-export const moveEntry = (state: byTier, id: string, target: dropTarget): byTier => {
+const findEntry = (state: byTier, id: string): { tier: tier; index: number } | undefined => {
     let source: { tier: tier; index: number } | undefined;
     for (const bucket of buckets) {
         const index = state[bucket].findIndex((entry) => entry.id === id);
-        if (index >= 0) source = { tier: bucket, index };
+        if (index >= 0) {
+            source = { tier: bucket, index };
+        }
     }
-    if (!source) return state;
-    if (target.kind === 'before' && target.id === id) return state;
+    return source;
+};
+
+export const moveEntry = (state: byTier, id: string, target: dropTarget): byTier => {
+    const source = findEntry(state, id);
+    if (!source) {
+        return state;
+    }
+    if (target.kind === 'before' && target.id === id) {
+        return state;
+    }
     const next = copyBuckets(state);
     const [moved] = next[source.tier].splice(source.index, 1);
-    if (!moved || target.kind === 'void') return next;
+    if (!moved || target.kind === 'void') {
+        return next;
+    }
     const destination = next[target.tier];
     const index = target.kind === 'end' ? destination.length : destination.findIndex((entry) => entry.id === target.id);
     destination.splice(index < 0 ? destination.length : index, 0, moved);

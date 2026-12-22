@@ -1,4 +1,4 @@
-import '@fontsource/instrument-serif/latin-400.css';
+import '@/shared/styles/fraunces.css';
 import { cx } from '@panda/css';
 import { createSignal, For, onSettled, Show } from 'solid-js';
 import { buckets, type dropTarget, type entry, type tier, tiers } from './model';
@@ -60,6 +60,7 @@ const TierListPage = () => {
     let pointer: { x: number; y: number } | undefined;
     let scrollFrame: number | undefined;
     let importInput: HTMLInputElement | undefined;
+    let addDialog: HTMLDialogElement | undefined;
 
     const cleanupDrag = () => {
         candidate = undefined;
@@ -126,7 +127,14 @@ const TierListPage = () => {
         event.preventDefault();
         const result = store.add(intake().split('\n'));
         setFeedback(result.added ? `${result.added} added / ${result.skipped} skipped` : 'no new entries added');
-        if (result.added) setIntake('');
+        if (result.added) {
+            setIntake('');
+            addDialog?.close();
+        }
+    };
+    const openAddDialog = () => {
+        setFeedback('');
+        addDialog?.showModal();
     };
     const handleImport = async (event: Event & { currentTarget: HTMLInputElement }) => {
         const file = event.currentTarget.files?.[0];
@@ -154,10 +162,10 @@ const TierListPage = () => {
             >
                 <For each={store.state()[bucket]}>{(item) => card(item, bucket)}</For>
                 <Show when={bucket !== 'POOL' && store.state()[bucket].length === 0}>
-                    <div class={styles.placeholder}>drop here</div>
+                    <div class={styles.placeholder}>drop entry</div>
                 </Show>
                 <Show when={bucket === 'POOL' && store.state().POOL.length === 0}>
-                    <div class={styles.emptyPool}>drop here or add entries below</div>
+                    <div class={styles.emptyPool}>add entries to get started</div>
                 </Show>
             </div>
         );
@@ -183,24 +191,14 @@ const TierListPage = () => {
                     </section>
                     <aside class={styles.sidebar}>
                         <section class={cx(styles.panel, styles.poolPanel)}>
-                            <h2 class={styles.sectionHeading}>unranked</h2>
-                            <div class={styles.poolContent}>{bucketBody('POOL')}</div>
-                        </section>
-                        <form class={styles.panel} onSubmit={submit}>
-                            <h2 class={styles.sectionHeading}>add entries</h2>
-                            <div class={styles.intakeContent}>
-                                <textarea
-                                    class={styles.textarea}
-                                    value={intake()}
-                                    onInput={(event) => setIntake(event.currentTarget.value)}
-                                    placeholder='one per line'
-                                    spellcheck={false}
-                                />
-                                <button class={styles.actionButton} type='submit'>
-                                    add to pool
+                            <div class={styles.sectionHeader}>
+                                <h2 class={styles.sectionHeading}>unranked</h2>
+                                <button class={styles.actionButton} type='button' onClick={openAddDialog}>
+                                    add entries
                                 </button>
                             </div>
-                        </form>
+                            <div class={styles.poolContent}>{bucketBody('POOL')}</div>
+                        </section>
                         <section class={cx(styles.panel, styles.utilityPanel)}>
                             <div class={styles.utilityContent}>
                                 <div class={cx(styles.voidBox, over()?.target.kind === 'void' && styles.activeVoid)} data-drop-kind='void'>
@@ -249,6 +247,28 @@ const TierListPage = () => {
                 </div>
             </div>
             <input ref={importInput} class={styles.hiddenInput} type='file' accept='application/json,.json' onChange={handleImport} />
+            <dialog ref={addDialog} class={styles.dialog}>
+                <form class={styles.dialogForm} onSubmit={submit}>
+                    <h2 class={styles.sectionHeading}>add entries</h2>
+                    <textarea
+                        class={styles.textarea}
+                        value={intake()}
+                        onInput={(event) => setIntake(event.currentTarget.value)}
+                        placeholder='one per line'
+                        spellcheck={false}
+                        autofocus
+                    />
+                    <Show when={feedback()}>{(message) => <div class={styles.status}>{message()}</div>}</Show>
+                    <div class={styles.dialogActions}>
+                        <button class={styles.actionButton} type='button' onClick={() => addDialog?.close()}>
+                            cancel
+                        </button>
+                        <button class={styles.actionButton} type='submit'>
+                            add to pool
+                        </button>
+                    </div>
+                </form>
+            </dialog>
             <Show when={dragging()}>
                 {(active) => (
                     <div
