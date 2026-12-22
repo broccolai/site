@@ -17,21 +17,31 @@ const upstreamHeaders = () => {
 function publishedInstaller(release: GitHubRelease): Release[] {
     const version = release.tag_name;
     if (release.draft || !release.published_at || !/^v2\.\d+\.\d+(-pre\.\d+)?$/.test(version)) return [];
-    const installer = release.assets.find((asset) => asset.state === 'uploaded' && asset.name === `lotus-${version}-windows-x86_64-setup.exe`);
+    const installer = release.assets.find(
+        (asset) => asset.state === 'uploaded' && asset.name === `lotus-${version}-windows-x86_64-setup.exe`,
+    );
     if (!installer?.browser_download_url) return [];
-    return [{
-        version,
-        releaseUrl: release.html_url,
-        installerUrl: installer.browser_download_url,
-        body: release.body ?? '',
-        publishedAt: release.published_at,
-    }];
+    return [
+        {
+            version,
+            releaseUrl: release.html_url,
+            installerUrl: installer.browser_download_url,
+            body: release.body ?? '',
+            publishedAt: release.published_at,
+        },
+    ];
 }
 
 // GitHub can return older prereleases first. A final release outranks every preview of the same version.
 function newestFirst(a: Release, b: Release) {
-    const [, minorA, patchA, preA = Infinity] = a.version.slice(1).split(/\.|-pre\./).map(Number);
-    const [, minorB, patchB, preB = Infinity] = b.version.slice(1).split(/\.|-pre\./).map(Number);
+    const [, minorA, patchA, preA = Number.POSITIVE_INFINITY] = a.version
+        .slice(1)
+        .split(/\.|-pre\./)
+        .map(Number);
+    const [, minorB, patchB, preB = Number.POSITIVE_INFINITY] = b.version
+        .slice(1)
+        .split(/\.|-pre\./)
+        .map(Number);
     return minorB - minorA || patchB - patchA || preB - preA || 0;
 }
 

@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import solid from '@solidjs/vite-plugin';
 import { defineConfig } from 'vite';
-import { lotusReleases } from './config/lotus-releases';
+import { lotusReleases } from './config/lotus-releases.ts';
 
 export default defineConfig({
     plugins: [solid({ start: { app: 'src/app.tsx', document: 'src/document.tsx' } }), lotusReleases()],

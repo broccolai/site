@@ -1,14 +1,20 @@
 import { defineConfig } from '@pandacss/dev';
 
 export default defineConfig({
-    eject: false,
+    presets: ['@pandacss/preset-base', '@pandacss/preset-panda'],
     preflight: false,
     hash: true,
+    jsxFramework: 'solid-v2',
+    importMap: { css: '@panda/css', jsx: '@panda/jsx' },
     include: ['./src/**/*.{ts,tsx}'],
     outdir: './.panda',
 
     theme: {
         keyframes: {
+            'lotus-levels': {
+                '0%, 60%': { clipPath: 'inset(0 56% 0 0)' },
+                '30%, 100%': { clipPath: 'inset(0 18% 0 0)' },
+            },
             'home-bounce': {
                 from: { transform: 'translateY(0)' },
                 to: { transform: 'translateY(0.4rem)' },

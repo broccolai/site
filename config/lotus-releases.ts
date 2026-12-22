@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite';
-import { GET } from '../api/lotus/releases';
+import { GET } from '../api/lotus/releases.ts';
 
 export function lotusReleases(): Plugin {
     return {
@@ -11,7 +11,9 @@ export function lotusReleases(): Plugin {
                     return next();
                 }
                 const result = await GET();
-                result.headers.forEach((value, key) => response.setHeader(key, value));
+                result.headers.forEach((value, key) => {
+                    response.setHeader(key, value);
+                });
                 response.writeHead(result.status);
                 response.end(await result.text());
             });
