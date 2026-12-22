@@ -28,7 +28,10 @@ const routes: SiteRoute[] = [
     },
     {
         path: '/lotus',
-        metadata: { title: pageTitle('lotus'), description: 'Lotus dock and app search demo.' },
+        metadata: {
+            title: pageTitle('lotus'),
+            description: 'A new shell for Windows 11. Try the Lotus dock and search right in your browser.',
+        },
         page: LotusPage,
     },
     {

@@ -32,6 +32,8 @@ export const runningIndicator = css({
     width: '8px',
     height: '2px',
     borderRadius: '1px',
-    opacity: '.72',
+    opacity: '.85',
+    transition: 'transform 160ms ease',
+    'button[aria-pressed=true] + &': { transform: 'scaleX(2.5)' },
     background: 'var(--preview-accent)',
 });

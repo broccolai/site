@@ -1,5 +1,5 @@
 import './lotus-fonts.css';
-import { createSignal, onSettled } from 'solid-js';
+import { createSignal, For, onSettled } from 'solid-js';
 import { LotusChangelog } from './components/lotus-changelog';
 import { LotusPreview } from './components/lotus-preview';
 import {
@@ -13,7 +13,6 @@ import {
     lotusFooterLinks,
     lotusHeader,
     lotusHeadline,
-    lotusInvitation,
     lotusMiddle,
     lotusPage,
     lotusPanel,
@@ -21,10 +20,20 @@ import {
     lotusShell,
     lotusStage,
     lotusTrack,
+    swatches,
 } from './lotus-page.styles';
 import { createReleases, repositoryUrl } from './release';
 
+const themes = [
+    { name: 'bloom', image: 'main-desktop-wallpaper.avif', accent: '#ffb6bc', glass: '34 26 36' },
+    // Dave Hoefler, https://unsplash.com/photos/od287vQyufw
+    { name: 'mist', image: 'mist.avif', accent: '#adeddc', glass: '12 35 40' },
+    // Daniel Sessler, https://unsplash.com/photos/BoGbv69zXco
+    { name: 'dusk', image: 'dusk.avif', accent: '#ffd09e', glass: '46 27 38' },
+];
+
 export default function LotusPage() {
+    const [theme, setTheme] = createSignal(themes[0]);
     const releases = createReleases();
     const [activePanel, setActivePanel] = createSignal(1);
     let container: HTMLDivElement | undefined;
@@ -76,18 +85,24 @@ export default function LotusPage() {
     });
 
     return (
-        <main class={lotusPage}>
+        <main
+            class={lotusPage}
+            style={{ '--wallpaper': `url("/lotus/${theme().image}")`, '--glass': theme().glass, '--preview-accent': theme().accent }}
+        >
             <header ref={(element) => (header = element)} class={[lotusShell, lotusHeader]}>
                 <a class={lotusBrand} href='/lotus'>
                     <img src='/lotus/lotus.png' alt='' width='28' height='28' />
                     lotus
                 </a>
-                <a class={downloadLink} href={releases().latest.installerUrl}>
-                    <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
-                        <path d='M12 3v12m0 0 4-4m-4 4-4-4M5 21h14' />
-                    </svg>
-                    Download
-                </a>
+                <div style={{ display: 'grid', 'justify-items': 'center', gap: '5px' }}>
+                    <a class={downloadLink} href={releases().latest.installerUrl}>
+                        <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
+                            <path d='M12 3v12m0 0 4-4m-4 4-4-4M5 21h14' />
+                        </svg>
+                        {releases().status === 'ready' ? 'download for windows' : 'all releases'}
+                    </a>
+                    <small style={{ 'font-size': '11px' }}>windows 11 · 26h2 · x64</small>
+                </div>
             </header>
             <div class={lotusMiddle} ref={(element) => (container = element)}>
                 <div class={lotusTrack}>
@@ -95,8 +110,25 @@ export default function LotusPage() {
                         <div class={lotusPanelContent}>
                             <div class={lotusStage}>
                                 <div class={lotusCopy}>
-                                    <h1 class={lotusHeadline}>Dock, Search, Alt-Tab Replacement</h1>
-                                    <p class={lotusInvitation}>Skip the pitch. Try the demo.</p>
+                                    <h1 class={lotusHeadline}>
+                                        a new shell
+                                        <br />
+                                        for windows.
+                                    </h1>
+                                    <fieldset class={swatches} aria-label='Desktop wallpaper'>
+                                        <For each={themes}>
+                                            {(option) => (
+                                                <button
+                                                    type='button'
+                                                    title={option.name}
+                                                    aria-label={option.name}
+                                                    aria-pressed={theme() === option ? 'true' : 'false'}
+                                                    style={{ 'background-image': `url("/lotus/${option.image}")` }}
+                                                    onClick={() => setTheme(option)}
+                                                />
+                                            )}
+                                        </For>
+                                    </fieldset>
                                 </div>
                                 <div class={lotusDemo}>
                                     <LotusPreview />
@@ -120,11 +152,13 @@ export default function LotusPage() {
                         })
                     }
                 >
-                    {activePanel() === 1 ? `${releases().latest.version} · what’s new ↓` : 'back to demo ↑'}
+                    {activePanel() === 1
+                        ? `${releases().latest.version ? `${releases().latest.version} · ` : ''}what’s new ↓`
+                        : 'back to demo ↑'}
                 </button>
                 <nav class={lotusFooterLinks}>
                     <a class={lotusFooterLink} href={repositoryUrl}>
-                        GitHub
+                        github
                     </a>
                 </nav>
             </footer>

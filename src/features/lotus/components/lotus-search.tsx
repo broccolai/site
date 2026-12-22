@@ -52,7 +52,8 @@ export function LotusSearch(props: LotusSearchProps) {
                     class={inputStyle}
                     ref={props.inputRef}
                     type='text'
-                    placeholder='Search apps'
+                    aria-label='Search demo apps'
+                    placeholder='try searching for obs'
                     value={props.query}
                     autocomplete='off'
                     spellcheck={false}

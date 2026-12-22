@@ -1,15 +1,19 @@
-import { createMemo, createSignal } from 'solid-js';
+import { createMemo, createSignal, Show } from 'solid-js';
 import { filterApps } from './interaction';
 import { createLocalTime } from './local-time';
 import { LotusDock } from './lotus-dock';
 import { previewLayout, searchSlot } from './lotus-preview.styles';
 import { LotusSearch } from './lotus-search';
 import { previewApps } from './preview-apps';
+import { PreviewWindow } from './preview-window';
 import type { LotusApp } from './types';
+
 export function LotusPreview() {
     const time = createLocalTime();
     const [query, setQuery] = createSignal('');
-    const [running, setRunning] = createSignal<ReadonlySet<string>>(new Set(previewApps.filter((app) => app.running).map((app) => app.id)));
+    const [active, setActive] = createSignal<LotusApp | undefined>(undefined);
+    const [running, setRunning] = createSignal<ReadonlySet<string>>(new Set());
+    let root!: HTMLFieldSetElement;
     let searchInput: HTMLInputElement | undefined;
     const apps = createMemo(() => previewApps.map((app) => ({ ...app, running: running().has(app.id) })));
     const results = createMemo(() => filterApps(apps(), query()));
@@ -17,41 +21,95 @@ export function LotusPreview() {
         const currentResults = results();
         return currentResults.some((app) => app.id === previous) ? previous : currentResults[0]?.id;
     });
-    const changeQuery = (value: string) => {
-        setQuery(value);
+
+    const icon = (app: LotusApp) => root.querySelector<HTMLButtonElement>(`[data-app="${app.id}"]`);
+    const animateOpen = (app: LotusApp) => {
+        const panel = root.querySelector<HTMLElement>('[data-window]');
+        const target = icon(app);
+        if (!panel || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const from = panel.getBoundingClientRect();
+        const to = target.getBoundingClientRect();
+        const scale = panel.offsetWidth / from.width;
+        const x = (to.left + to.width / 2 - from.left - from.width / 2) * scale;
+        const y = (to.top + to.height / 2 - from.top - from.height / 2) * scale;
+        panel.animate(
+            [
+                { transform: `translate(${x}px,${y}px) scale(.09)`, opacity: 0 },
+                { transform: 'none', opacity: 1 },
+            ],
+            { duration: 220, easing: 'cubic-bezier(.2,.8,.25,1)' },
+        );
     };
+
+    const dismiss = (close: boolean) => {
+        const app = active();
+        if (!app) return;
+        if (close) {
+            setRunning((previous) => {
+                const next = new Set(previous);
+                next.delete(app.id);
+                return next;
+            });
+        }
+        setActive(undefined);
+        icon(app)?.focus({ preventScroll: true });
+    };
+
     const activate = (app: LotusApp) => {
+        if (active()?.id === app.id) return dismiss(false);
         setRunning((previous) => new Set([...previous, app.id]));
-    };
-    const activateResult = (app: LotusApp) => {
-        activate(app);
+        setActive(app);
         setQuery('');
         setSelectedId(app.id);
+        requestAnimationFrame(() => {
+            if (active() !== app || !root.isConnected) return;
+            root.querySelector<HTMLElement>('[data-window]')?.focus({ preventScroll: true });
+            animateOpen(app);
+        });
     };
+
     return (
-        <div class={previewLayout}>
+        <fieldset
+            aria-label='Interactive desktop'
+            class={previewLayout}
+            ref={(element) => (root = element)}
+            onKeyDown={(event) => {
+                if (event.key === 'Escape' && active()) {
+                    event.preventDefault();
+                    dismiss(false);
+                }
+            }}
+        >
             <div class={searchSlot} style={{ 'min-height': `${7.25 + previewApps.length * 3.625}rem` }}>
-                <LotusSearch
-                    apps={results()}
-                    query={query()}
-                    selectedId={selectedId()}
-                    onQueryChange={changeQuery}
-                    onSelect={setSelectedId}
-                    onActivate={activateResult}
-                    inputRef={(input) => {
-                        searchInput = input;
-                    }}
-                    time={time()}
-                />
+                <Show
+                    when={active()}
+                    keyed
+                    fallback={
+                        <LotusSearch
+                            apps={results()}
+                            query={query()}
+                            selectedId={selectedId()}
+                            onQueryChange={setQuery}
+                            onSelect={setSelectedId}
+                            onActivate={activate}
+                            inputRef={(input) => (searchInput = input)}
+                            time={time()}
+                        />
+                    }
+                >
+                    {(app) => <PreviewWindow app={app} onMinimize={() => dismiss(false)} onClose={() => dismiss(true)} />}
+                </Show>
             </div>
             <LotusDock
                 apps={apps()}
+                activeId={active()?.id}
                 onActivate={activate}
                 onOpenSearch={() => {
-                    changeQuery('');
-                    searchInput?.focus();
+                    setActive(undefined);
+                    setQuery('');
+                    requestAnimationFrame(() => searchInput?.focus());
                 }}
             />
-        </div>
+        </fieldset>
     );
 }
