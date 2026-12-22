@@ -6,8 +6,7 @@ interface GitHubRelease {
     body: string | null;
     published_at: string | null;
     draft: boolean;
-    prerelease: boolean;
-    assets: { name: string; browser_download_url: string }[];
+    assets: { name: string; browser_download_url: string; state: string }[];
 }
 
 const upstreamHeaders = () => {
@@ -15,36 +14,39 @@ const upstreamHeaders = () => {
     return { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 };
 
-const mapRelease = (release: GitHubRelease): Release => {
-    const installer = release.assets.find((asset) => asset.name.endsWith('-windows-x86_64-setup.exe'));
-    return {
-        version: release.tag_name,
+function publishedInstaller(release: GitHubRelease): Release[] {
+    const version = release.tag_name;
+    if (release.draft || !release.published_at || !/^v2\.\d+\.\d+(-pre\.\d+)?$/.test(version)) return [];
+    const installer = release.assets.find((asset) => asset.state === 'uploaded' && asset.name === `lotus-${version}-windows-x86_64-setup.exe`);
+    if (!installer?.browser_download_url) return [];
+    return [{
+        version,
         releaseUrl: release.html_url,
-        installerUrl: installer?.browser_download_url ?? release.html_url,
+        installerUrl: installer.browser_download_url,
         body: release.body ?? '',
-        publishedAt: release.published_at ?? '',
-    };
-};
+        publishedAt: release.published_at,
+    }];
+}
+
+// GitHub can return older prereleases first. A final release outranks every preview of the same version.
+function newestFirst(a: Release, b: Release) {
+    const [, minorA, patchA, preA = Infinity] = a.version.slice(1).split(/\.|-pre\./).map(Number);
+    const [, minorB, patchB, preB = Infinity] = b.version.slice(1).split(/\.|-pre\./).map(Number);
+    return minorB - minorA || patchB - patchA || preB - preA || 0;
+}
 
 export async function GET() {
-    const headers = upstreamHeaders();
-    const signal = AbortSignal.timeout(8000);
     try {
-        const [latestResponse, listResponse] = await Promise.all([
-            fetch('https://api.github.com/repos/broccolai/lotus/releases/latest', { headers, signal }),
-            fetch('https://api.github.com/repos/broccolai/lotus/releases?per_page=30', { headers, signal }),
-        ]);
-        if (!latestResponse.ok || !listResponse.ok) {
-            throw new Error('GitHub request failed');
-        }
-        const [latest, releases] = (await Promise.all([latestResponse.json(), listResponse.json()])) as [GitHubRelease, GitHubRelease[]];
-        const stable = releases
-            .filter((release) => !release.draft && !release.prerelease && Number(release.tag_name.match(/^v?(\d+)\./)?.[1]) >= 1)
-            .sort((left, right) => (right.published_at ?? '').localeCompare(left.published_at ?? ''))
-            .slice(0, 10)
-            .map(mapRelease);
+        const response = await fetch('https://api.github.com/repos/broccolai/lotus/releases?per_page=100', {
+            headers: upstreamHeaders(),
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) throw new Error('GitHub request failed');
+        const data: GitHubRelease[] = await response.json();
+        const releases = data.flatMap(publishedInstaller).sort(newestFirst).slice(0, 10);
+        if (!releases.length) throw new Error('Missing Lotus installer');
         return Response.json(
-            { latest: mapRelease(latest), releases: stable },
+            { latest: releases[0], releases },
             {
                 headers: {
                     'Cache-Control': 'public, max-age=0, must-revalidate',

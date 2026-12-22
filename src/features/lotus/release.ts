@@ -2,15 +2,15 @@ import { createMemo } from 'solid-js';
 import type { Release, ReleasesResponse } from '@/shared/lotus-release';
 
 export const repositoryUrl = 'https://github.com/broccolai/lotus';
-const latestReleaseUrl = `${repositoryUrl}/releases/latest`;
+const releasesUrl = `${repositoryUrl}/releases`;
 export interface ReleaseState extends ReleasesResponse {
     status: 'loading' | 'ready' | 'error';
 }
 
 export const fallbackRelease: Release = {
-    version: 'Latest release',
-    releaseUrl: latestReleaseUrl,
-    installerUrl: latestReleaseUrl,
+    version: '',
+    releaseUrl: releasesUrl,
+    installerUrl: releasesUrl,
     body: '',
     publishedAt: '',
 };
